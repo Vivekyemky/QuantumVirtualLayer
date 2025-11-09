@@ -1,0 +1,7 @@
+cirq
+duckdb
+numpy
+numba
+cupy
+pandas
+plotly

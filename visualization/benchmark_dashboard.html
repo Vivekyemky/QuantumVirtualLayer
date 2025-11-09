@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuantumVirtualLayer Benchmark Dashboard</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <link rel="stylesheet" type="text/css" href="https://cdn.datatables.net/1.11.5/css/jquery.dataTables.css">
+    <script type="text/javascript" charset="utf8" src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script type="text/javascript" charset="utf8" src="https://cdn.datatables.net/1.11.5/js/jquery.dataTables.js"></script>
+</head>
+<body>
+    <h1>QuantumVirtualLayer (QVL) Benchmark Dashboard</h1>
+
+    <div id="summary">
+        <h2>Summary Statistics</h2>
+        <div id="fastest-solver">Fastest Solver for N=16: Loading...</div>
+        <div id="largest-speedup">Largest Speedup Achieved: Loading...</div>
+    </div>
+
+    <div id="line-chart">
+        <h2>Execution Time vs Problem Size (N)</h2>
+        <div id="timeChart"></div>
+    </div>
+
+    <div id="bar-chart">
+        <h2>Speedup Factor of VQL vs CPU/GPU (N=16)</h2>
+        <div id="speedupChart"></div>
+    </div>
+
+    <div id="table">
+        <h2>Benchmark Runs</h2>
+        <table id="runsTable" class="display">
+            <thead>
+                <tr>
+                    <th>Run ID</th>
+                    <th>Timestamp</th>
+                    <th>Solver Name</th>
+                    <th>N</th>
+                    <th>Execution Time (ms)</th>
+                    <th>Solutions Found</th>
+                    <th>Hardware</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- Data will be populated by JavaScript -->
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        // Sample data for demonstration (in practice, load from DuckDB)
+        const sampleData = [
+            { run_id: 1, timestamp: '2023-10-01 10:00:00', solver_name: 'CPU', problem_size_n: 12, execution_time_ms: 1500.5, solutions_found: 14200, hardware_utilized: 'CPU' },
+            { run_id: 2, timestamp: '2023-10-01 10:01:00', solver_name: 'GPU', problem_size_n: 12, execution_time_ms: 800.2, solutions_found: 14200, hardware_utilized: 'GPU' },
+            { run_id: 3, timestamp: '2023-10-01 10:02:00', solver_name: 'VQL', problem_size_n: 12, execution_time_ms: 500.1, solutions_found: 14200, hardware_utilized: 'VQL' },
+            { run_id: 4, timestamp: '2023-10-01 10:03:00', solver_name: 'CPU', problem_size_n: 14, execution_time_ms: 25000.0, solutions_found: 365596, hardware_utilized: 'CPU' },
+            { run_id: 5, timestamp: '2023-10-01 10:04:00', solver_name: 'GPU', problem_size_n: 14, execution_time_ms: 12000.5, solutions_found: 365596, hardware_utilized: 'GPU' },
+            { run_id: 6, timestamp: '2023-10-01 10:05:00', solver_name: 'VQL', problem_size_n: 14, execution_time_ms: 7000.3, solutions_found: 365596, hardware_utilized: 'VQL' },
+            { run_id: 7, timestamp: '2023-10-01 10:06:00', solver_name: 'CPU', problem_size_n: 16, execution_time_ms: 400000.0, solutions_found: 14772512, hardware_utilized: 'CPU' },
+            { run_id: 8, timestamp: '2023-10-01 10:07:00', solver_name: 'GPU', problem_size_n: 16, execution_time_ms: 180000.2, solutions_found: 14772512, hardware_utilized: 'GPU' },
+            { run_id: 9, timestamp: '2023-10-01 10:08:00', solver_name: 'VQL', problem_size_n: 16, execution_time_ms: 100000.1, solutions_found: 14772512, hardware_utilized: 'VQL' }
+        ];
+
+        // Populate table
+        const tableBody = document.querySelector('#runsTable tbody');
+        sampleData.forEach(row => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${row.run_id}</td>
+                <td>${row.timestamp}</td>
+                <td>${row.solver_name}</td>
+                <td>${row.problem_size_n}</td>
+                <td>${row.execution_time_ms}</td>
+                <td>${row.solutions_found}</td>
+                <td>${row.hardware_utilized}</td>
+            `;
+            tableBody.appendChild(tr);
+        });
+
+        // Initialize DataTable
+        $(document).ready(function() {
+            $('#runsTable').DataTable();
+        });
+
+        // Prepare data for charts
+        const nValues = [12, 14, 16];
+        const solvers = ['CPU', 'GPU', 'VQL'];
+        const timeData = {};
+        solvers.forEach(solver => {
+            timeData[solver] = nValues.map(n => {
+                const entry = sampleData.find(d => d.solver_name === solver && d.problem_size_n === n);
+                return entry ? entry.execution_time_ms : 0;
+            });
+        });
+
+        // Line chart
+        const traces = solvers.map(solver => ({
+            x: nValues,
+            y: timeData[solver],
+            mode: 'lines+markers',
+            name: solver,
+            type: 'scatter'
+        }));
+
+        Plotly.newPlot('timeChart', traces, { yaxis: { type: 'log', title: 'Execution Time (ms)' }, xaxis: { title: 'N' } });
+
+        // Bar chart for N=16
+        const n16Data = sampleData.filter(d => d.problem_size_n === 16);
+        const cpuTime = n16Data.find(d => d.solver_name === 'CPU').execution_time_ms;
+        const gpuTime = n16Data.find(d => d.solver_name === 'GPU').execution_time_ms;
+        const vqlTime = n16Data.find(d => d.solver_name === 'VQL').execution_time_ms;
+
+        const speedupTraces = [
+            { x: ['VQL vs CPU'], y: [cpuTime / vqlTime], type: 'bar', name: 'VQL vs CPU' },
+            { x: ['VQL vs GPU'], y: [gpuTime / vqlTime], type: 'bar', name: 'VQL vs GPU' }
+        ];
+
+        Plotly.newPlot('speedupChart', speedupTraces, { yaxis: { title: 'Speedup Factor' } });
+
+        // Summary
+        const fastest = n16Data.reduce((prev, curr) => prev.execution_time_ms < curr.execution_time_ms ? prev : curr);
+        document.getElementById('fastest-solver').textContent = `Fastest Solver for N=16: ${fastest.solver_name}`;
+
+        const speedups = [cpuTime / vqlTime, gpuTime / vqlTime];
+        const maxSpeedup = Math.max(...speedups);
+        document.getElementById('largest-speedup').textContent = `Largest Speedup Achieved: ${maxSpeedup.toFixed(2)}x`;
+    </script>
+</body>
+</html>
